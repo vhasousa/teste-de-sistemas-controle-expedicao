@@ -4,11 +4,24 @@ import { app } from '../app.js';
 import { sequelize } from '../database.js';
 import { Produto } from '../models/Produto.js'
 
+import { expect, it, beforeAll, beforeEach, afterAll } from 'vitest';
+import request from 'supertest';
+import { app } from '../app.js';
+import { sequelize } from '../database.js';
+import { Produto } from '../models/Produto.js';
+import { Expedicao } from '../models/Expedicao.js';
+
 beforeAll(async () => {
     await sequelize.sync();
 });
 
+beforeEach(async () => {
+    await Expedicao.destroy({ where: {} });
+    await Produto.destroy({ where: {} });
+});
+
 afterAll(async () => {
+    await Expedicao.destroy({ where: {} });
     await Produto.destroy({ where: {} });
     await sequelize.close();
 });
