@@ -212,3 +212,205 @@ it('DELETE /expedicoes/:id retorna 204 quando a expedição é excluída', async
         'Expedição não encontrada.'
     );
 });
+
+
+ // ========================================
+ // ATUALIZAÇÃO DE STATUS DA EXPEDIÇÃO
+ // ========================================
+
+it('PATCH /expedicoes/:id/status retorna 200 ao expedir com estoque disponível', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'EXPEDIDO' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(200);
+    expect(expedicaoAtualizada.status).toBe('EXPEDIDO');
+    expect(expedicaoAtualizada.dataExpedicao).not.toBeNull();
+    expect(produtoAtualizado.estoque).toBe(90);
+});
+
+it('PATCH /expedicoes/:id/status retorna 400 quando não há estoque suficiente', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 5,
+        estoqueMinimo: 2
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'EXPEDIDO' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(400);
+    expect(resposta.body.mensagem).toBe(
+        'Estoque insuficiente para realizar a expedição.'
+    );
+    expect(expedicaoAtualizada.status).toBe('PENDENTE');
+    expect(expedicaoAtualizada.dataExpedicao).toBeNull();
+    expect(produtoAtualizado.estoque).toBe(5);
+});
+
+it('PATCH /expedicoes/:id/status retorna 200 ao cancelar uma expedição pendente', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'CANCELADO' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(200);
+    expect(expedicaoAtualizada.status).toBe('CANCELADO');
+    expect(expedicaoAtualizada.dataExpedicao).toBeNull();
+    expect(produtoAtualizado.estoque).toBe(100);
+});
+
+it('PATCH /expedicoes/:id/status retorna 400 ao tentar reativar uma expedição cancelada', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01',
+        status: 'CANCELADO'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'PENDENTE' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(400);
+    expect(resposta.body.mensagem).toBe(
+        'Não é possível alterar uma expedição cancelada.'
+    );
+    expect(expedicaoAtualizada.status).toBe('CANCELADO');
+    expect(produtoAtualizado.estoque).toBe(100);
+});
+
+it('PATCH /expedicoes/:id/status retorna 400 ao tentar expedir uma expedição cancelada', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01',
+        status: 'CANCELADO'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'EXPEDIDO' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(400);
+    expect(resposta.body.mensagem).toBe(
+        'Não é possível alterar uma expedição cancelada.'
+    );
+    expect(expedicaoAtualizada.status).toBe('CANCELADO');
+    expect(produtoAtualizado.estoque).toBe(100);
+});
+
+it('PATCH /expedicoes/:id/status retorna 200 ao cancelar uma expedição expedida e devolver o estoque', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 90,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01',
+        dataExpedicao: '2026-12-02',
+        status: 'EXPEDIDO'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'CANCELADO' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+    const produtoAtualizado = await Produto.findByPk(produto.id);
+
+    // Assert
+    expect(resposta.status).toBe(200);
+    expect(expedicaoAtualizada.status).toBe('CANCELADO');
+    expect(expedicaoAtualizada.dataExpedicao).toBeNull();
+    expect(produtoAtualizado.estoque).toBe(100);
+});

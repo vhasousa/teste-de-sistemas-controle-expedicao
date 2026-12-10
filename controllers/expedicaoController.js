@@ -1,3 +1,4 @@
+
 import { Expedicao } from '../models/Expedicao.js';
 import { Produto } from '../models/Produto.js';
 
@@ -14,17 +15,36 @@ export async function cadastrarExpedicao(req, res) {
         observacao: req.body.observacao
     };
 
-    if (!Number.isInteger(expedicao.produtoId)
-        || expedicao.produtoId < 1) {
+    if (!Number.isInteger(expedicao.produtoId) || expedicao.produtoId < 1) {
         return res.status(400).json({
-            mensagem: 'ID de produto inválido.'
+            mensagem: 'Informe um ID de produto válido.'
+        });
+    }
+
+    if (typeof expedicao.destinatario !== 'string' ||
+        !expedicao.destinatario.trim() ||
+        expedicao.destinatario.trim().length > 255) {
+        return res.status(400).json({
+            mensagem: 'Informe um destinatário com até 255 caracteres.'
+        });
+    }
+
+    if (!Number.isInteger(expedicao.quantidade) || expedicao.quantidade < 1) {
+        return res.status(400).json({
+            mensagem: 'Informe uma quantidade inteira maior que zero.'
+        });
+    }
+
+    if (expedicao.observacao != null &&
+        (typeof expedicao.observacao !== 'string' ||
+        expedicao.observacao.length > 255)) {
+        return res.status(400).json({
+            mensagem: 'A observação deve ter até 255 caracteres.'
         });
     }
 
     try {
-        const produto = await Produto.findByPk(
-            expedicao.produtoId
-        );
+        const produto = await Produto.findByPk(expedicao.produtoId);
 
         if (!produto) {
             return res.status(404).json({
@@ -32,15 +52,13 @@ export async function cadastrarExpedicao(req, res) {
             });
         }
 
-        const criada = await Expedicao.create(expedicao);
-        return res.status(201).json(criada);
-    } catch (erro) {
-        if (erro.name === 'SequelizeValidationError') {
-            return res.status(400).json({
-                mensagem: 'Confira os dados da expedição.'
-            });
-        }
+        expedicao.destinatario = expedicao.destinatario.trim();
+        expedicao.observacao = expedicao.observacao ?? null;
 
+        const expedicaoCadastrada = await Expedicao.create(expedicao);
+
+        return res.status(201).json(expedicaoCadastrada);
+    } catch (erro) {
         return res.status(500).json({
             mensagem: 'Erro ao cadastrar expedição.'
         });
@@ -53,7 +71,8 @@ export async function listarExpedicoes(req, res) {
             include: {
                 model: Produto,
                 as: 'produto'
-            }
+            },
+            order: [['id', 'ASC']]
         });
 
         return res.status(200).json(expedicoes);
@@ -66,6 +85,7 @@ export async function listarExpedicoes(req, res) {
 
 export async function buscarExpedicao(req, res) {
     const id = Number(req.params.id);
+
     if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({
             mensagem: 'ID de expedição inválido.'
@@ -74,13 +94,18 @@ export async function buscarExpedicao(req, res) {
 
     try {
         const expedicao = await Expedicao.findByPk(id, {
-            include: { model: Produto, as: 'produto' }
+            include: {
+                model: Produto,
+                as: 'produto'
+            }
         });
+
         if (!expedicao) {
             return res.status(404).json({
                 mensagem: 'Expedição não encontrada.'
             });
         }
+
         return res.status(200).json(expedicao);
     } catch (erro) {
         return res.status(500).json({
@@ -91,58 +116,72 @@ export async function buscarExpedicao(req, res) {
 
 export async function atualizarExpedicao(req, res) {
     const id = Number(req.params.id);
+
     if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({
             mensagem: 'ID de expedição inválido.'
         });
     }
 
-    const dados = {
+    const expedicao = {
         produtoId: req.body.produtoId,
         destinatario: req.body.destinatario,
         quantidade: req.body.quantidade,
         observacao: req.body.observacao
     };
 
-    if (!Number.isInteger(dados.produtoId)
-        || dados.produtoId < 1) {
+    if (!Number.isInteger(expedicao.produtoId) || expedicao.produtoId < 1) {
         return res.status(400).json({
-            mensagem: 'ID de produto inválido.'
+            mensagem: 'Informe um ID de produto válido.'
         });
     }
 
-    if (typeof dados.destinatario !== 'string'
-        || !dados.destinatario.trim()
-        || !Number.isInteger(dados.quantidade)
-        || dados.quantidade < 1) {
+    if (typeof expedicao.destinatario !== 'string' ||
+        !expedicao.destinatario.trim() ||
+        expedicao.destinatario.trim().length > 255) {
         return res.status(400).json({
-            mensagem: 'Confira destinatário e quantidade.'
+            mensagem: 'Informe um destinatário com até 255 caracteres.'
+        });
+    }
+
+    if (!Number.isInteger(expedicao.quantidade) || expedicao.quantidade < 1) {
+        return res.status(400).json({
+            mensagem: 'Informe uma quantidade inteira maior que zero.'
+        });
+    }
+
+    if (expedicao.observacao != null &&
+        (typeof expedicao.observacao !== 'string' ||
+        expedicao.observacao.length > 255)) {
+        return res.status(400).json({
+            mensagem: 'A observação deve ter até 255 caracteres.'
         });
     }
 
     try {
-        const expedicao = await Expedicao.findByPk(id);
-        if (!expedicao) {
+        const expedicaoEncontrada = await Expedicao.findByPk(id);
+
+        if (!expedicaoEncontrada) {
             return res.status(404).json({
                 mensagem: 'Expedição não encontrada.'
             });
         }
 
-        const produto = await Produto.findByPk(dados.produtoId);
+        const produto = await Produto.findByPk(expedicao.produtoId);
+
         if (!produto) {
             return res.status(404).json({
                 mensagem: 'Produto não encontrado.'
             });
         }
 
-        await expedicao.update(dados);
-        return res.status(200).json(expedicao);
+        expedicao.destinatario = expedicao.destinatario.trim();
+        expedicao.observacao = expedicao.observacao ?? null;
+
+        await expedicaoEncontrada.update(expedicao);
+
+        return res.status(200).json(expedicaoEncontrada);
     } catch (erro) {
-        if (erro.name === 'SequelizeValidationError') {
-            return res.status(400).json({
-                mensagem: 'Confira os dados da expedição.'
-            });
-        }
         return res.status(500).json({
             mensagem: 'Erro ao atualizar expedição.'
         });
@@ -151,6 +190,7 @@ export async function atualizarExpedicao(req, res) {
 
 export async function excluirExpedicao(req, res) {
     const id = Number(req.params.id);
+
     if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({
             mensagem: 'ID de expedição inválido.'
@@ -158,18 +198,118 @@ export async function excluirExpedicao(req, res) {
     }
 
     try {
-        const removidas = await Expedicao.destroy({
-            where: { id: id }
+        const registrosExcluidos = await Expedicao.destroy({
+            where: {
+                id: id
+            }
         });
-        if (removidas === 0) {
+
+        if (registrosExcluidos === 0) {
             return res.status(404).json({
                 mensagem: 'Expedição não encontrada.'
             });
         }
+
         return res.status(204).end();
     } catch (erro) {
         return res.status(500).json({
             mensagem: 'Erro ao excluir expedição.'
+        });
+    }
+}
+
+
+export async function atualizarStatusExpedicao(req, res) {
+    const id = Number(req.params.id);
+    const status = req.body.status;
+
+    if (!Number.isInteger(id) || id < 1) {
+        return res.status(400).json({
+            mensagem: 'ID de expedição inválido.'
+        });
+    }
+
+    if (!['pendente', 'expedido', 'cancelado'].includes(status)) {
+        return res.status(400).json({
+            mensagem: 'Informe um status válido.'
+        });
+    }
+
+    try {
+        const expedicao = await Expedicao.findByPk(id, {
+            include: {
+                model: Produto,
+                as: 'produto'
+            }
+        });
+
+        if (!expedicao) {
+            return res.status(404).json({
+                mensagem: 'Expedição não encontrada.'
+            });
+        }
+
+        if (expedicao.status === 'cancelado') {
+            return res.status(400).json({
+                mensagem: 'Não é possível alterar uma expedição cancelada.'
+            });
+        }
+
+        if (expedicao.status === status) {
+            return res.status(400).json({
+                mensagem: 'A expedição já possui esse status.'
+            });
+        }
+
+        if (expedicao.status === 'pendente' && status === 'expedido') {
+            const produto = await Produto.findByPk(expedicao.produtoId);
+
+            if (!produto) {
+                return res.status(404).json({
+                    mensagem: 'Produto não encontrado.'
+                });
+            }
+
+            if (produto.estoque < expedicao.quantidade) {
+                return res.status(400).json({
+                    mensagem: 'Estoque insuficiente para realizar a expedição.'
+                });
+            }
+
+            produto.estoque = produto.estoque - expedicao.quantidade;
+
+            await produto.save();
+
+            expedicao.dataExpedicao = new Date().toLocaleDateString('sv-SE', {
+                timeZone: 'America/Sao_Paulo'
+            });
+        }
+
+        if (expedicao.status === 'expedido' && status === 'cancelado') {
+            const produto = await Produto.findByPk(expedicao.produtoId);
+
+            if (!produto) {
+                return res.status(404).json({
+                    mensagem: 'Produto não encontrado.'
+                });
+            }
+
+            produto.estoque = produto.estoque + expedicao.quantidade;
+
+            await produto.save();
+
+            expedicao.dataExpedicao = null;
+        }
+
+        expedicao.status = status;
+
+        await expedicao.save();
+
+        return res.status(200).json(expedicao);
+
+    } catch (erro) {
+        return res.status(500).json({
+            mensagem: 'Erro ao atualizar status da expedição.'
         });
     }
 }

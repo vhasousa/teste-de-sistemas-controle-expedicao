@@ -4,7 +4,8 @@ import {
     listarExpedicoes,
     buscarExpedicao,
     atualizarExpedicao,
-    excluirExpedicao
+    excluirExpedicao,
+    atualizarStatusExpedicao
 } from '../controllers/expedicaoController.js';
 
 export const expedicaoRoutes = Router();
@@ -14,3 +15,4 @@ expedicaoRoutes.get('/', listarExpedicoes);
 expedicaoRoutes.get('/:id', buscarExpedicao);
 expedicaoRoutes.put('/:id', atualizarExpedicao);
 expedicaoRoutes.delete('/:id', excluirExpedicao);
+expedicaoRoutes.patch('/:id/status', atualizarStatusExpedicao);
