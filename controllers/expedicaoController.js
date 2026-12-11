@@ -37,7 +37,7 @@ export async function cadastrarExpedicao(req, res) {
 
     if (expedicao.observacao != null &&
         (typeof expedicao.observacao !== 'string' ||
-        expedicao.observacao.length > 255)) {
+            expedicao.observacao.length > 255)) {
         return res.status(400).json({
             mensagem: 'A observação deve ter até 255 caracteres.'
         });
@@ -152,7 +152,7 @@ export async function atualizarExpedicao(req, res) {
 
     if (expedicao.observacao != null &&
         (typeof expedicao.observacao !== 'string' ||
-        expedicao.observacao.length > 255)) {
+            expedicao.observacao.length > 255)) {
         return res.status(400).json({
             mensagem: 'A observação deve ter até 255 caracteres.'
         });
@@ -218,10 +218,8 @@ export async function excluirExpedicao(req, res) {
     }
 }
 
-
 export async function atualizarStatusExpedicao(req, res) {
     const id = Number(req.params.id);
-    const status = req.body.status;
 
     if (!Number.isInteger(id) || id < 1) {
         return res.status(400).json({
@@ -229,19 +227,19 @@ export async function atualizarStatusExpedicao(req, res) {
         });
     }
 
-    if (!['pendente', 'expedido', 'cancelado'].includes(status)) {
+    const status = req.body.status;
+    const statusValidos = [
+        'PENDENTE', 'EXPEDIDO', 'CANCELADO'
+    ];
+
+    if (!statusValidos.includes(status)) {
         return res.status(400).json({
             mensagem: 'Informe um status válido.'
         });
     }
 
     try {
-        const expedicao = await Expedicao.findByPk(id, {
-            include: {
-                model: Produto,
-                as: 'produto'
-            }
-        });
+        const expedicao = await Expedicao.findByPk(id);
 
         if (!expedicao) {
             return res.status(404).json({
@@ -249,7 +247,7 @@ export async function atualizarStatusExpedicao(req, res) {
             });
         }
 
-        if (expedicao.status === 'cancelado') {
+        if (expedicao.status === 'CANCELADO') {
             return res.status(400).json({
                 mensagem: 'Não é possível alterar uma expedição cancelada.'
             });
@@ -261,7 +259,8 @@ export async function atualizarStatusExpedicao(req, res) {
             });
         }
 
-        if (expedicao.status === 'pendente' && status === 'expedido') {
+        // REALIZAR EXPEDIÇÃO
+        if (status === 'EXPEDIDO') {
             const produto = await Produto.findByPk(expedicao.produtoId);
 
             if (!produto) {
@@ -276,40 +275,47 @@ export async function atualizarStatusExpedicao(req, res) {
                 });
             }
 
-            produto.estoque = produto.estoque - expedicao.quantidade;
+            await produto.update({
+                estoque: produto.estoque - expedicao.quantidade
+            });
 
-            await produto.save();
-
-            expedicao.dataExpedicao = new Date().toLocaleDateString('sv-SE', {
-                timeZone: 'America/Sao_Paulo'
+            await expedicao.update({
+                status: 'EXPEDIDO',
+                dataExpedicao: new Date().toLocaleDateString(
+                    'sv-SE', { timeZone: 'America/Sao_Paulo' }
+                )
             });
         }
 
-        if (expedicao.status === 'expedido' && status === 'cancelado') {
-            const produto = await Produto.findByPk(expedicao.produtoId);
+        // CANCELAR EXPEDIÇÃO
+        if (status === 'CANCELADO') {
 
-            if (!produto) {
-                return res.status(404).json({
-                    mensagem: 'Produto não encontrado.'
+            // Se já foi expedida, devolver a quantidade ao estoque
+            if (expedicao.status === 'EXPEDIDO') {
+                const produto = await Produto.findByPk(expedicao.produtoId);
+
+                if (!produto) {
+                    return res.status(404).json({
+                        mensagem: 'Produto não encontrado.'
+                    });
+                }
+
+                await produto.update({
+                    estoque: produto.estoque + expedicao.quantidade
                 });
             }
 
-            produto.estoque = produto.estoque + expedicao.quantidade;
-
-            await produto.save();
-
-            expedicao.dataExpedicao = null;
+            await expedicao.update({
+                status: 'CANCELADO',
+                dataExpedicao: null
+            });
         }
-
-        expedicao.status = status;
-
-        await expedicao.save();
 
         return res.status(200).json(expedicao);
 
     } catch (erro) {
         return res.status(500).json({
-            mensagem: 'Erro ao atualizar status da expedição.'
+            mensagem: 'Erro ao atualizar status.'
         });
     }
 }

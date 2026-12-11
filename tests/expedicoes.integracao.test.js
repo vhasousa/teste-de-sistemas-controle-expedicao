@@ -214,9 +214,9 @@ it('DELETE /expedicoes/:id retorna 204 quando a expedição é excluída', async
 });
 
 
- // ========================================
- // ATUALIZAÇÃO DE STATUS DA EXPEDIÇÃO
- // ========================================
+// ========================================
+// ATUALIZAÇÃO DE STATUS DA EXPEDIÇÃO
+// ========================================
 
 it('PATCH /expedicoes/:id/status retorna 200 ao expedir com estoque disponível', async function () {
     // Arrange
@@ -314,7 +314,7 @@ it('PATCH /expedicoes/:id/status retorna 200 ao cancelar uma expedição pendent
     expect(produtoAtualizado.estoque).toBe(100);
 });
 
-it('PATCH /expedicoes/:id/status retorna 400 ao tentar reativar uma expedição cancelada', async function () {
+it('PATCH /expedicoes/:id/status retorna 400 ao tentar alterar uma expedição cancelada para pendente', async function () {
     // Arrange
     const produto = await Produto.create({
         nome: 'Rolamento',
@@ -348,7 +348,7 @@ it('PATCH /expedicoes/:id/status retorna 400 ao tentar reativar uma expedição 
     expect(produtoAtualizado.estoque).toBe(100);
 });
 
-it('PATCH /expedicoes/:id/status retorna 400 ao tentar expedir uma expedição cancelada', async function () {
+it('PATCH /expedicoes/:id/status retorna 400 ao tentar alterar uma expedição cancelada para expedido', async function () {
     // Arrange
     const produto = await Produto.create({
         nome: 'Rolamento',
@@ -413,4 +413,79 @@ it('PATCH /expedicoes/:id/status retorna 200 ao cancelar uma expedição expedid
     expect(expedicaoAtualizada.status).toBe('CANCELADO');
     expect(expedicaoAtualizada.dataExpedicao).toBeNull();
     expect(produtoAtualizado.estoque).toBe(100);
+});
+
+it('PATCH /expedicoes/:id/status retorna 400 ao informar o mesmo status atual', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'PENDENTE' });
+
+    const expedicaoAtualizada = await Expedicao.findByPk(expedicao.id);
+
+    // Assert
+    expect(resposta.status).toBe(400);
+    expect(resposta.body.mensagem).toBe(
+        'A expedição já possui esse status.'
+    );
+    expect(expedicaoAtualizada.status).toBe('PENDENTE');
+});
+
+it('PATCH /expedicoes/:id/status retorna 400 ao informar um status inválido', async function () {
+    // Arrange
+    const produto = await Produto.create({
+        nome: 'Rolamento',
+        codigo: 'ROL-001',
+        estoque: 100,
+        estoqueMinimo: 10
+    });
+
+    const expedicao = await Expedicao.create({
+        produtoId: produto.id,
+        destinatario: 'Empresa ABC',
+        quantidade: 10,
+        dataSolicitacao: '2026-12-01'
+    });
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + expedicao.id + '/status')
+        .send({ status: 'EM_TRANSPORTE' });
+
+    // Assert
+    expect(resposta.status).toBe(400);
+    expect(resposta.body.mensagem).toBe(
+        'Informe um status válido.'
+    );
+});
+
+it('PATCH /expedicoes/:id/status retorna 404 quando a expedição não existe', async function () {
+    // Arrange
+    const id = 9999;
+
+    // Act
+    const resposta = await request(app)
+        .patch('/expedicoes/' + id + '/status')
+        .send({ status: 'EXPEDIDO' });
+
+    // Assert
+    expect(resposta.status).toBe(404);
+    expect(resposta.body.mensagem).toBe(
+        'Expedição não encontrada.'
+    );
 });
